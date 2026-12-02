@@ -435,9 +435,10 @@
       s.last ? "Last activity: " + fmtDate(s.last) + "." : null
     ].filter(Boolean);
     out.push(section("How common it is", el("ul", { class: "clean" }, lines.map(t => el("li", { text: t })))));
-    /* Evidence text can quote one study's counts. Until the source-neutral rewording is approved
-       (UX item 1, change 5), only developers, the platform team and admins see it. */
-    if (i.evidence && P.calc.canSeeProposals()) out.push(section("How we know", el("p", { class: "hint", text: "Shown to developers and the platform team only." }), el("p", { text: i.evidence })));
+    /* Evidence can quote one study's counts, so it lives outside the issue record and only the platform
+       team and admins receive it (07-issue-evidence.sql). */
+    const evidence = (P.S.agg.evidence || {})[i.id];
+    if (evidence && P.calc.isPlatformTeam()) out.push(section("How we know", el("p", { class: "hint", text: "Shown to the platform team only." }), el("p", { text: evidence })));
 
     /* 4. Why others said it affects them too */
     const bs = P.calc.boostsFor(i.id);

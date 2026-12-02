@@ -50,7 +50,7 @@
     },
     issues: {
       title: "Known problems",
-      subtitle: "What helps with each problem, and where a fix stands."
+      subtitle: "What helps with each problem, and what the platform team is doing about it."
     },
     study: {
       title: "Your study",
@@ -73,10 +73,6 @@
         "Sort each new problem: link it to a known problem, make a new one, or dismiss it.",
         "Before each dev meeting, set the meeting date and the report link."
       ]
-    },
-    about: {
-      title: "How this works",
-      subtitle: "How a problem moves from your team to a fix, and who sees what."
     }
   };
   P.PAGE_COPY = PAGE_COPY;

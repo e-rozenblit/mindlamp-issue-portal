@@ -77,7 +77,7 @@
   }
 
   /* ---------- data this page loads itself ---------- */
-  /* Meeting details (03-migration: portal_meeting). Missing function or demo mode: nothing shared. */
+  /* Meeting details (03-migration: portal_meeting). Missing function: nothing shared. */
   async function loadMeeting() {
     st.meetingTried = true;
     try { st.meeting = (await store.rpc("portal_meeting")) || {}; } catch (e) { st.meeting = {}; }
@@ -373,8 +373,8 @@
     parts.push(["Severity", s.sev, sev]);
     /* Breadth */
     const before = Number(i.teams) || 0;
-    parts.push(["Breadth", calc.breadth(s.teams), plural(s.teams, "team") + ": " + before + " from records before the portal, " +
-      s.portalTeams + " through the portal (reports or sessions). " + (s.teams ? "" : "No team yet still counts as 1. ") +
+    parts.push(["Breadth", calc.breadth(s.teams), plural(s.teams, "team") + ": " + before + " from records before the hub, " +
+      s.portalTeams + " through the hub (reports or sessions). " + (s.teams ? "" : "No team yet still counts as 1. ") +
       "1 team = 1, 2 to 3 = 2, 4 to 6 = 3, 7 or more = 4."]);
     /* Boosts */
     parts.push(["This affects us too", Math.min(s.boosts, 3), plural(s.boosts, "person", "people") + " said \"This affects us too\". Counts up to 3."]);
@@ -426,7 +426,7 @@
       /* The number in the cell, the words behind an info button, so the table fits (fresh-eyes review). */
       el("td", { class: "num", "data-label": "Severity" }, fmt(s.sev), s.sevFrom !== "reports" ? el("span", { class: "hint", text: " est." }) : null, " ",
         (() => { const w = calc.sevWords(i, s); return info(el("span", { text: (w.words ? w.words + " " : "") + w.source }), "Severity for " + nm.title); })()),
-      el("td", { class: "num", "data-label": "Teams" }, String(s.teams), (Number(i.teams) || 0) ? el("div", { class: "hint", text: (Number(i.teams) || 0) + " before the portal" }) : null),
+      el("td", { class: "num", "data-label": "Teams" }, String(s.teams), (Number(i.teams) || 0) ? el("div", { class: "hint", text: (Number(i.teams) || 0) + " before the hub" }) : null),
       el("td", { class: "num", "data-label": "Sessions", text: String(s.sessions) }),
       el("td", { class: "num", "data-label": "Affects us too", text: String(s.boosts) }),
       el("td", { class: "num", "data-label": "Reports, 30 days", text: String(s.recent) }),
@@ -551,7 +551,7 @@
         await store.add("proposals", rec);
         ui.toast("Idea saved");
         form.reset(); issues.reset(); scoper.value = S.user.name || ""; sync();
-        msg.textContent = P.demo ? "Demo: not sent." : d === "explore" ? "Saved. " + rec.scoper + " fills in the full card after the meeting." : "Saved as Not now.";
+        msg.textContent = d === "explore" ? "Saved. " + rec.scoper + " fills in the full card after the meeting." : "Saved as Not now.";
         what.focus();
       } catch (err) { msg.textContent = P.writeError(err); }
     });
@@ -651,7 +651,7 @@
            issues, which every team can read (D23). Whether teams should see it is open (SPEC 10, item 24). */
         ui.toast("Proposal saved");
         if (onDone) { onDone(true); return; }
-        msg.textContent = P.demo ? "Demo: not sent." : "Proposal saved.";
+        msg.textContent = "Proposal saved.";
         form.reset(); issues.reset(); by.value = S.user.name || ""; zoneOut.textContent = "";
       } catch (err) { msg.textContent = P.writeError(err); }
     });
@@ -787,7 +787,7 @@
           el("p", { text: "Score = severity + breadth + \"This affects us too\" (up to 3) + reports in the last 30 days (up to 3) + goal weight." }),
           el("ul", {},
             el("li", { text: "Severity: what it stopped plus what it did to the data, averaged over teams' reports. What it stopped: Nothing 0, Slowed someone down 1, Prevented a task 2, Led to dropout 3. What it did to the data: Nothing 0, Data missing 2, Can't tell 2, Data wrong or misleading 3. Until an issue has a report, the platform team's first estimate is used. Sessions don't record impact, so they count toward breadth only." }),
-            el("li", { text: "Breadth: teams with reports or troubleshooting sessions, plus teams in records from before the portal. 1 team = 1, 2 to 3 = 2, 4 to 6 = 3, 7 or more = 4." }),
+            el("li", { text: "Breadth: teams with reports or troubleshooting sessions, plus teams in records from before the hub. 1 team = 1, 2 to 3 = 2, 4 to 6 = 3, 7 or more = 4." }),
             el("li", { text: "Goal weight (0 to 3): each report's answers point to study goals. " + goalMapText() + " For each reporting study that ranked its goals: 3 if its first goal is threatened, 2 its second, 1 its third, else 0. Averaged over those studies." }),
             el("li", { text: "Test studies and admin test runs are left out of every number." })))),
       dev ? el("div", { class: "panel" },

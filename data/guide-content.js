@@ -25,7 +25,7 @@
    (docs: unsent answers are kept and sent once connected; code: sign-out and reinstall delete them). The research
    tags the step itself [inference]; how many minutes is enough is untested. */
 window.GUIDE_CONTENT = {
-  version: "2026-10-28",
+  version: "2026-12-01",
   sample: false,
 
   stopgaps: {
@@ -558,11 +558,10 @@ window.GUIDE_CONTENT = {
       otherNext: "rem.loggedin"
     },
     "rem.gateway": {
-      kind: "action", stage: 3, short: "Check server reminder setup", who: "staff-now",
-      text: "Ask whoever runs your server to check that activity reminders are set up to reach phones.",
-      why: "On your own server, activity reminders need extra server setup to reach phones.",
-      basis: ["documented"],
-      when: { ownServer: true }, skip: "rem.all",
+      kind: "action", stage: 3, short: "Check the activity's schedule", who: "staff-now",
+      text: "In the dashboard, check the activity's schedule: its start date shouldn't be in the future.",
+      why: "Reminders are set on each phone from the activity's schedule, not sent by the server. A schedule that starts in the future sends no reminders yet.",
+      basis: ["code"],
       notFixedNext: "rem.all", fixedNext: "rem.confirm"
     },
     "rem.all": {
@@ -614,8 +613,8 @@ window.GUIDE_CONTENT = {
     },
     "rem.battery": {
       kind: "action", stage: 3, short: "Turn off battery limits", who: "participant-now",
-      text: "Android: turn off Battery Saver. Set mindLAMP's battery use to Unrestricted or Don't optimize. This uses more battery. If battery worries might make them leave the study, leave Battery Saver on and set a phone alarm for activity times instead. Expect gaps in phone data.",
-      why: "Android can hold back apps to save battery. That delays or drops activity reminders.",
+      text: "Android: turn off Battery Saver. Set mindLAMP's battery use to Unrestricted or Don't optimize. On Samsung, also take mindLAMP off the Sleeping and Deep sleeping apps lists, and add it to Never sleeping apps. This uses more battery. If battery worries might make them leave the study, leave Battery Saver on and set a phone alarm for activity times instead. Expect gaps in phone data.",
+      why: "Android can hold back apps to save battery. That delays or drops activity reminders. Samsung phones also put apps to sleep on their own.",
       basis: ["documented", "staff"],
       when: { os: "android" }, skip: "rem.connect",
       notFixedNext: "rem.connect", fixedNext: "rem.confirm"
@@ -754,7 +753,7 @@ window.GUIDE_CONTENT = {
     "done.when": {
       kind: "question", stage: 2, short: "When and where?",
       text: "When and where did they do it?",
-      why: "After midnight, it counts toward the next day. Offline, answers wait on the phone until it connects. In Self Help or under another login, answers don't reach this person's record.",
+      why: "After midnight, it counts toward the next day. Offline, the answers can't be saved. In Self Help or under another login, answers don't reach this person's record.",
       basis: ["documented", "staff"],
       options: [
         { label: "After midnight", next: "done.midnight", issueId: null },
@@ -772,10 +771,10 @@ window.GUIDE_CONTENT = {
       notFixedNext: "done.submit"
     },
     "done.offline": {
-      kind: "action", stage: 3, short: "Open on Wi-Fi", who: "participant-later",
-      text: "Have them open mindLAMP on Wi-Fi and leave it open for a few minutes.",
-      why: "Answers given offline are kept on the phone and sent once there is a connection.",
-      basis: ["documented"],
+      kind: "action", stage: 3, short: "Redo it once connected", who: "participant-later",
+      text: "Have them do the activity again once the phone has a connection.",
+      why: "The app sends answers once, when they tap Submit. With no connection the save fails, and the answers aren't kept.",
+      basis: ["code"],
       notFixedNext: "done.submit", fixedNext: "done.confirm"
     },
     "done.device": {
@@ -873,7 +872,7 @@ window.GUIDE_CONTENT = {
     },
     "find.hidden": {
       kind: "end", ending: "no_fix_yet", issueId: "i13",
-      text: "A dismissed activity reminder can't be brought back, and the activity has no other way in.",
+      text: "An activity hidden from the tabs shows in the Feed but won't open there (a bug). So once the reminder is dismissed, there's no way in.",
       stopgaps: ["unhide"]
     },
     "find.tab": {

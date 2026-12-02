@@ -1,8 +1,8 @@
-# mindLAMP Issue Portal (pilot)
+# mindLAMP Community Hub
 
-A place for mindLAMP study teams to report recurring platform issues, say how they affect their study, boost the ones that matter most, find workarounds and troubleshooting steps, and see status. Reports feed the mindLAMP developer meetings.
+A place for teams using mindLAMP to troubleshoot participants' problems, see the problems other teams have had and what helped, and tell the platform team how problems affect their studies. It feeds the mindLAMP developer meetings.
 
-- Static page (`index.html`), hosted on GitHub Pages.
-- Sign-in and shared data: Supabase. Access is by invitation; nothing is readable without signing in.
-- The key in `index.html` is Supabase's publishable key, which is meant to be public. Access is enforced by the database's row-level security rules.
-- No participant-level data is collected.
+- Static site (`index.html`, `css/`, `js/`, `data/`), hosted on GitHub Pages.
+- Sign-in and shared data: Supabase. Accounts are by invitation; nothing is readable without signing in.
+- The key in `js/core.js` is Supabase's publishable key, which is meant to be public. Access is enforced by the database's row-level security rules.
+- Nothing collected here should identify a participant.

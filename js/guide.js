@@ -115,12 +115,7 @@
     const help = (P.C.BASIS_HELP && P.C.BASIS_HELP[t]) || (fb && fb[1]) || "";
     return { label: label, help: help };
   }
-  /* Demo mode (?demo=1): everything stays in this browser. Never claim anything was sent. */
-  function isDemo() {
-    if (P.demo || P.DEMO || (P.S && P.S.demo)) return true;
-    try { return /[?&]demo=1(&|$)/.test(window.location.search); } catch (e) { return false; }
-  }
-  /* A test or demo study (data.test): its sessions don't count toward any issue. */
+  /* A test study (data.test): its sessions don't count toward any issue. */
   function isTestStudy(id) { const st = id ? P.calc.study(id) : null; return !!(st && st.test); }
 
   /* The session's issue: the entry's, refined by options, jumps and the end node along the path. */
@@ -678,9 +673,9 @@
      basis stays visible without a tap (D21). */
   function whyBlock(why, basis) {
     const { el } = P.ui;
-    if (!why && !(basis && basis.length)) return null;
+    if (!why && !(basis && basis.length && P.calc.isPlatformTeam())) return null;
     const help = el("p", { class: "hint g-basis-help", hidden: true });
-    const chips = (basis || []).map(t => {
+    const chips = !P.calc.isPlatformTeam() ? [] : (basis || []).map(t => {
       const b = basisInfo(t);
       const c = el("button", { type: "button", class: "chip basis g-basis-btn", "aria-expanded": "false", title: b.help, text: b.label });
       c.addEventListener("click", () => {
@@ -692,8 +687,8 @@
       });
       return c;
     });
-    /* Review round 10-28: the why is the fact people need, so it shows in plain view; the basis chips stay
-       visible beside it (D21, D24: the source is named by the tag). */
+    /* The why is the fact people need, so it shows in plain view. The basis chips show only to the
+       platform team and admins. */
     return el("div", { class: "g-why" },
       why ? el("p", { class: "hint g-why-text", text: why }) : null,
       chips.length ? el("div", { class: "g-basis" }, el("span", { class: "hint", text: "How we know:" }), chips) : null,
@@ -794,7 +789,7 @@
       const m = run.fixMarks;
       const worked = order.some(x => m[x] === "fixed");
       const all = order.every(x => m[x] === "fixed" || m[x] === "not_fixed");
-      status.textContent = worked || all ? "" : isDemo() ? "Demo: not sent." : "Anything you don't try now is saved for later. Record how it went from the Home page.";
+      status.textContent = worked || all ? "" : "Anything you don't try now is saved for later. Record how it went from the Home page.";
     };
     const card = x => {
       const n = nodeOf(x);
@@ -1063,7 +1058,7 @@
       try {
         await patchFollow(collect());
         run.follow.sent[key] = true; saveRun();
-        msg.textContent = isDemo() ? "Demo: not sent." : doneText; b.textContent = again;
+        msg.textContent = doneText; b.textContent = again;
       } catch (e) { msg.textContent = P.writeError(e); }
       b.disabled = false;
     });
@@ -1100,7 +1095,6 @@
   /* The status line at the top of every ending. It only claims what happened. */
   function savedText(outcome) {
     const hasIssue = !!issueIdOf(run);
-    if (isDemo()) return "Demo: not sent.";
     if (isTestStudy(run.studyId)) return "Saved to the test study. Test sessions are left out of every count.";
     return realSavedText(outcome, hasIssue);
   }
@@ -1244,7 +1238,7 @@
       save.disabled = true; msg.textContent = "Saving...";
       try {
         await patchSession(s.id, partial);
-        follow.msg = isDemo() ? "Demo: not sent." : "Saved.";
+        follow.msg = "Saved.";
         follow.savedFinal = d.final;
         msg.textContent = follow.msg; save.textContent = "Update follow-up";
         showAgain();
@@ -1511,6 +1505,6 @@
       screen under "Good to know", and is saved in the path as kind "info" with the screen's group. */
 
 /* INTEGRATED (pass 2, 2026-10-28): core's C.BASIS has the "platform" key ("Platform team practice"); the
-   page-head copy is in home.js; P.demo flags demo mode; test studies are left out of every count in 03;
+   page-head copy is in home.js; test studies are left out of every count in 03;
    header feedback records the step in view (P.setFeedbackContext). Outcome names stay as in C.OUTCOMES
    until the platform team decides on new wording. */

@@ -467,7 +467,7 @@
               await store.create("issues/" + id, {
                 id: id, title: t, symptom: symptom.value.trim(), area: area.value, type: type.value, layers: [],
                 status: "heard", statusNote: "", stops: stops.value, data: data.value, cost: cost.value,
-                evidence: "", teams: 0, provisional: false, workarounds: [], confirmed: false,
+                teams: 0, provisional: false, workarounds: [], confirmed: false,
                 security: sec.checked, phrases: [],
                 createdFrom: it.kind === "session" ? { sessions: [r.id], reports: [] } : { sessions: [], reports: [r.id] }
               });
@@ -601,9 +601,9 @@
     return card;
   }
 
-  /* ---------- 6. feedback: from signed-in pages, and from the demo (supabase/06-demo-feedback.sql) ---------- */
+  /* ---------- 6. feedback: from signed-in pages, plus what was sent from the demo before it was removed
+     on 2026-12-01 (supabase/06-demo-feedback.sql) ---------- */
   async function loadDemoFeedback() {
-    if (P.demo) { st.demoFb = []; st.demoFbErr = ""; drawFeedback(); return; }
     try { const v = await store.rpc("admin_demo_visits"); st.demoVisits = Array.isArray(v) ? v[0] : v; } catch (e) { st.demoVisits = null; }
     try { st.demoFb = (await store.rpc("admin_demo_feedback")) || []; st.demoFbErr = ""; }
     catch (e) { st.demoFb = []; st.demoFbErr = "Feedback sent from the demo shows here once supabase/06-demo-feedback.sql has been run."; }
@@ -612,7 +612,7 @@
   function drawFeedback() {
     const h = st.hosts && st.hosts.feedback;
     if (!h) return;
-    const PART = Object.assign({}, P.PAGE_NAME, { overall: "The portal overall", recognition: "Credit questions" });
+    const PART = Object.assign({}, P.PAGE_NAME, { overall: "The hub overall", recognition: "Credit questions", about: "How this works (removed page)" });
     const signed = (S.feedback || []).map(f => {
       const acct = (st.people || []).find(p => p.id === f.author);
       return { at: f.created, page: f.part, text: f.text, who: acct ? (acct.name || acct.email) : calc.personName(f.author) };
@@ -620,13 +620,12 @@
     const demo = (st.demoFb || []).map(f => ({ at: f.created_at, page: f.page, text: f.body, who: f.role ? "Demo, viewing as " + f.role : "Demo" }));
     const all = signed.concat(demo).sort((x, y) => String(y.at).localeCompare(String(x.at)));
     const v = st.demoVisits;
-    const visits = v ? el("p", { text: "Demo opened in " + plural(Number(v.today) || 0, "browser") + " today, " + (Number(v.last_7_days) || 0) +
-      " in the last 7 days, " + (Number(v.last_30_days) || 0) + " in the last 30 days" + (v.first_day ? " (counting since " + ui.fmtDate(v.first_day) + ")" : "") +
-      ". A browser counts once a day; one person on two devices counts twice." }) : null;
+    const visits = v && Number(v.all_time) ? el("p", { class: "hint", text: "The demo, removed on Dec 1, 2026, was opened in " +
+      plural(Number(v.all_time) || 0, "browser") + " in all." }) : null;
     h.replaceChildren(...(visits ? [visits] : []), ...(st.demoFbErr ? [el("p", { class: "hint", text: st.demoFbErr })] : []),
       ...(all.length ? all.map(f => el("div", { class: "card" },
         el("p", { style: "white-space:pre-wrap;margin:0 0 6px", text: f.text || "" }),
-        el("p", { class: "hint", text: [PART[f.page] || f.page || "The portal overall", f.who, f.at ? ui.fmtDate(f.at) : ""].filter(Boolean).join(" · ") })))
+        el("p", { class: "hint", text: [PART[f.page] || f.page || "The hub overall", f.who, f.at ? ui.fmtDate(f.at) : ""].filter(Boolean).join(" · ") })))
         : [ui.empty("No feedback yet.")]));
   }
 
@@ -682,7 +681,7 @@
       meeting,
       el("div", { class: "panel" },
         el("h3", { text: "6. Feedback" }),
-        el("p", { class: "hint", text: "From the Feedback button and How this works, signed in or from the demo. Newest first." }),
+        el("p", { class: "hint", text: "From the Feedback button, plus anything sent from the demo or the old How this works page. Newest first." }),
         el("div", { class: "bar" }, el("button", { type: "button", class: "btn ghost", text: "Reload feedback", onclick: () => loadDemoFeedback() }))),
       feedback,
       orphanPanel);
@@ -752,7 +751,7 @@
      and lose the name.
    - Styling uses the shared classes in index.html only; css/admin.css was not in this builder's assignment. */
 /* INTEGRATED (pass 2, 2026-10-28)
-   - Section "Dev meeting details": portal_meeting / portal_set_meeting (03 section 8; demo mode answers both).
+   - Section "Dev meeting details": portal_meeting / portal_set_meeting (03 section 8).
      render({focus: "meeting"}) scrolls to it.
    - "Mark as a test study" / "Count this study again" patches studies/<id> {test}. Test studies and records an
      admin wrote outside their studies (data.outsideStudy, set by the database) are left out of every count.

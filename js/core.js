@@ -7,9 +7,6 @@
   /* ---------- connection ---------- */
   const SUPABASE_URL = "https://vhtyfdpwchlzaupurgxc.supabase.co";
   const SUPABASE_KEY = "sb_publishable_r0PqchSXE0D7df1xf9Rq0w_dWTDaJeH";
-  /* Demo mode (?demo=1): js/demo.js has already replaced window.supabase with an in-browser store of
-     fictional sample data. Nothing reaches the database. */
-  const DEMO = !!window.PortalDemo;
   const sb =(window.supabase && window.supabase.createClient)
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
@@ -19,14 +16,10 @@
     { id: "rc", name: "Coordinator or RA", def: "Works with participants. Troubleshoots and reports." },
     { id: "analyst", name: "Data analyst", def: "Works with collected data. Reports data problems." },
     { id: "dev", name: "Developer", def: "Works on the code." },
-    { id: "platform", name: "Platform team", def: "Core mindLAMP team. Runs the portal." }
+    { id: "platform", name: "Platform team", def: "Core mindLAMP team. Runs the hub." }
   ];
-  /* Demo mode shows generic server names. Whether the real list may stay in public code is open
-     (SPEC 10, item 25). */
-  const SERVERS = DEMO ? [
-    ["bidmc", "Main mindLAMP server"], ["procan", "Sample server A"], ["predictor", "Sample server B"],
-    ["other", "Other"], ["unsure", "Don't know"]
-  ] : [
+  /* Whether the real server list may stay in public code is open (SPEC 10, item 25). */
+  const SERVERS = [
     ["bidmc", "mindLAMP, BIDMC"], ["procan", "ProCAN, Yale"], ["predictor", "PREDiCTOR, Mount Sinai"],
     ["mclean", "McLean ITP"], ["abhacus", "ABHACUS, Oxford Health"], ["ampscz", "AMP Schizophrenia, Yale"],
     ["levelup", "LevelUp"], ["other", "Other"], ["unsure", "Don't know"]
@@ -86,7 +79,7 @@
     STATUS: { heard: "Heard", understood: "Cause understood", workaround: "Workaround known",
       "needs-detail": "Needs detail", scoping: "Fix being planned", "in-progress": "In progress",
       "not-now": "Not now", fixed: "Fixed" },
-    /* What each status means. One copy for the Known problems and How this works pages. */
+    /* What each status means. One copy for the Known problems page and the tour. */
     STATUS_HELP: {
       heard: "The platform team knows about it. The cause isn't known yet.",
       understood: "The platform team knows what causes it. No fix is planned yet.",
@@ -191,17 +184,15 @@
     studyId: "",
     issues: [], sessions: [], reports: [], boosts: [], studies: [], proposals: [], feedback: [],
     people: {},
-    agg: { ready: false, issueStats: {}, scores: {}, scoresReady: false, boosts: [], workarounds: [], goals: [], triageCounts: null, triageItems: [], plans: [] },
+    agg: { ready: false, issueStats: {}, scores: {}, scoresReady: false, boosts: [], workarounds: [], goals: [], triageCounts: null, triageItems: [], plans: [], evidence: {} },
     loaded: {}
   };
   const COLLECTIONS = ["issues", "sessions", "reports", "boosts", "studies", "proposals", "feedback"];
 
   /* ---------- storage (per-browser conveniences only) ---------- */
-  /* Demo keeps its remembered study and tab apart from the real portal's. */
-  function lsKey(k) { return DEMO ? "demo-" + k : k; }
-  function lsGet(k) { try { return localStorage.getItem(lsKey(k)); } catch (e) { return null; } }
-  function lsSet(k, v) { try { localStorage.setItem(lsKey(k), v); } catch (e) { /* ignore */ } }
-  function lsDel(k) { try { localStorage.removeItem(lsKey(k)); } catch (e) { /* ignore */ } }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
   function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* ignore */ } }
 
@@ -226,14 +217,7 @@
     return e;
   }
   /* Toasts: shown briefly, and written into one persistent live region so screen readers announce them. */
-  /* Demo (Eden, 10-29): anything that would save or send data says so plainly, as a popup: "Demo: not sent".
-     Feedback is the one thing the demo really sends (06-demo-feedback.sql), so its thank-you stays. */
-  const DEMO_NOT_SENT = "Demo: not sent";
-  const SENT_WORDS = /\b(sent|saved|saving|created|confirmed|hidden|removed|changed|added|assigned|deleted|taken back|recorded|submitted)\b/i;
-  let lastDemoToast = 0;
   function toast(msg) {
-    if (DEMO && SENT_WORDS.test(String(msg)) && !/feedback was sent/i.test(String(msg))) msg = DEMO_NOT_SENT;
-    if (DEMO && msg === DEMO_NOT_SENT) { if (Date.now() - lastDemoToast < 1500) return; lastDemoToast = Date.now(); }
     const live = document.getElementById("live");
     if (live) { live.textContent = ""; setTimeout(() => { live.textContent = msg; }, 30); }
     const t = el("div", { class: "toast", "aria-hidden": "true", text: msg });
@@ -595,10 +579,12 @@
       if (!sb || !S.user.uid) return;
       const call = async name => { try { const { data, error } = await sb.rpc(name); return error ? null : data; } catch (e) { return null; } };
       const triageAllowed = S.user.isAdmin || S.user.memberships.some(m => m.role === "dev" || m.role === "platform");
-      const [stats, boosts, was, goals, tc, ti, scores, lines, notApp] = await Promise.all([
+      const platformTeam = S.user.isAdmin || S.user.memberships.some(m => m.role === "platform");
+      const [stats, boosts, was, goals, tc, ti, scores, lines, notApp, evid] = await Promise.all([
         call("portal_issue_stats"), call("portal_boosts"), call("portal_workarounds"),
         call("portal_goal_tallies"), call("portal_triage_counts"), triageAllowed ? call("portal_triage_items") : null,
-        call("portal_issue_scores"), call("portal_proposal_lines"), call("portal_not_app")
+        call("portal_issue_scores"), call("portal_proposal_lines"), call("portal_not_app"),
+        platformTeam ? call("portal_issue_evidence") : null
       ]);
       const a = S.agg;
       a.ready = stats !== null;
@@ -611,6 +597,8 @@
         sevStudies: r.sev_studies || 0, stopsTally: r.stops_tally || null, dataTally: r.data_tally || null,
         sessionsUnfixed: r.sessions_unfixed || 0, goalPoints: r.goal_points || null }]));
       /* Public lines from proposals (D23): the only part of a proposal other teams see. Newest first. */
+      /* How each issue is known (07-issue-evidence.sql): returned only to the platform team and admins. */
+      a.evidence = Object.fromEntries((evid || []).map(r => [r.issue_id, r.evidence || ""]));
       a.plans = (lines || []).map(l => ({ issueId: l.issue_id, planned: l.planned || "", notNowReason: l.not_now_reason || "", at: l.updated_at || "" }));
       a.issueStats = Object.fromEntries((stats || []).map(r => [r.issue_id, {
         teams: r.teams, reports: r.reports, reports30: r.reports_30d, sessions: r.sessions,
@@ -632,18 +620,6 @@
       emit("agg"); scheduleRender();
     }
   };
-  /* Demo: every write a button makes (a report, a vote, a session, a setup change, an admin action) pops up
-     "Demo: not sent", whatever the page itself says. Reads are untouched. */
-  if (DEMO) {
-    ["add", "create", "put", "patch", "remove", "setMembership", "removeMembership", "setPersonName"].forEach(k => {
-      const fn = store[k];
-      if (typeof fn !== "function") return;
-      store[k] = async function () { const r = await fn.apply(store, arguments); toast(DEMO_NOT_SENT); return r; };
-    });
-    const rpc = store.rpc;
-    store.rpc = async function (name) { const r = await rpc.apply(store, arguments); if (/^(portal_set|set_)/.test(String(name))) toast(DEMO_NOT_SENT); return r; };
-  }
-
   async function afterMembershipChange() {
     await store.loadMemberships();
     await store.loadPeople();
@@ -897,6 +873,8 @@
        test runs must not count toward a study they don't belong to. */
     inStudy(studyId) { return !!studyId && studyId !== "*" && S.user.memberships.some(m => m.studyId === studyId); },
     canSeeProposals() { return S.user.isAdmin || S.user.memberships.some(m => m.role === "dev" || m.role === "platform"); },
+    /* Source tags and issue evidence: the platform team and admins only. */
+    isPlatformTeam() { return S.user.isAdmin || S.user.memberships.some(m => m.role === "platform"); },
     /* Who gets credit for a team-reported or confirmed workaround, worked out now from portal_workarounds
        (which applies each study's current "show our name" setting). Never stored. */
     creditFor(issueId, text) {
@@ -1048,7 +1026,7 @@
     if (changed) { try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
     renderModule(m, params || {});
     if (changed) {
-      try { document.title = (PAGE_NAME[m.id] || "") + " | mindLAMP Issue Portal" + (DEMO ? " (demo)" : ""); } catch (e) { /* ignore */ }
+      try { document.title = (PAGE_NAME[m.id] || "") + " | mindLAMP Community Hub"; } catch (e) { /* ignore */ }
       /* Move focus to the page heading, unless the page already moved it somewhere inside itself. */
       const sec = section(m.id);
       const h = sec && sec.querySelector("h2");
@@ -1115,7 +1093,7 @@
     const adm = $("#me-admin");
     if (adm) adm.hidden = !S.user.isAdmin;
     const whoami = $("#whoami");
-    if (whoami) whoami.textContent = DEMO ? "" : S.user.email;
+    if (whoami) whoami.textContent = S.user.email;
     /* One-line header: "Study, Role". The menu holds the rest. */
     const sum = $("#me-summary");
     if (sum) {
@@ -1130,7 +1108,7 @@
     /* A test study gets a plain warning, so nobody logs real participants in it. */
     const st = calc.study(S.studyId);
     const tb = $("#test-banner");
-    if (tb) tb.hidden = DEMO || !(st && String(st.test) === "true");
+    if (tb) tb.hidden = !(st && String(st.test) === "true");
     buildNav();
   }
   function studyLabel(id) {
@@ -1143,8 +1121,8 @@
      At most about four main tabs, set by the person's roles across ALL their studies (so tabs don't jump when
      they switch study). Everything else sits under "More", so every page stays reachable (D21). Admins see every tab. */
   const PAGE_NAME = { home: "Home", guide: "Troubleshoot", issues: "Known problems", study: "Your study",
-    report: "Issues", dev: "Dev meeting", admin: "Admin", about: "How this works" };
-  const NAV_ORDER = ["home", "guide", "issues", "study", "report", "dev", "admin", "about"];
+    report: "Issues", dev: "Dev meeting", admin: "Admin" };
+  const NAV_ORDER = ["home", "guide", "issues", "study", "report", "dev", "admin"];
   const ROLE_TABS = {
     rc: ["home", "guide", "issues", "report"],
     lead: ["home", "issues", "study", "report"],
@@ -1153,7 +1131,7 @@
     platform: ["home", "dev", "issues"]
   };
   function primaryTabs() {
-    if (S.user.isAdmin) return NAV_ORDER.filter(id => id !== "about");
+    if (S.user.isAdmin) return NAV_ORDER.slice();
     const roles = new Set(S.user.memberships.map(m => m.role));
     if (!roles.size) roles.add("rc");
     const set = new Set();
@@ -1210,20 +1188,8 @@
      (for example the guide step) with Portal.setFeedbackContext(pageId, () => "rem.notif"). */
   const feedbackContext = {};
   function setFeedbackContext(pageId, fn) { if (pageId && typeof fn === "function") feedbackContext[pageId] = fn; }
-  /* Feedback from anywhere on the site. Signed in: a feedback record, which admins read on the Admin page.
-     Demo: there is no sign-in and no database library, so it goes to the one database function open to it
-     (submit_demo_feedback, supabase/06-demo-feedback.sql); admins read those on the Admin page too. */
-  async function sendFeedback(rec) {
-    if (!DEMO) return store.add("feedback", rec);
-    const roleSel = $("#demo-role");
-    const role = roleSel && roleSel.selectedOptions && roleSel.selectedOptions[0] ? roleSel.selectedOptions[0].textContent : "";
-    const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/submit_demo_feedback", {
-      method: "POST",
-      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_page: rec.part || "overall", p_text: rec.text || "", p_context: rec.context || "", p_role: role })
-    });
-    if (!res.ok) throw new Error("This didn't send. Please try again in a minute.");
-  }
+  /* Feedback from anywhere on the site: a feedback record, which admins read on the Admin page. */
+  async function sendFeedback(rec) { return store.add("feedback", rec); }
   function openFeedback(part) {
     const dlg = $("#fb-dialog");
     if (!dlg) return;
@@ -1232,7 +1198,7 @@
     let ctx = "";
     try { ctx = feedbackContext[page] ? String(feedbackContext[page]() || "") : ""; } catch (e) { ctx = ""; }
     dlg.dataset.context = ctx.slice(0, 120);
-    $("#fb-where").textContent = "About: " + (PAGE_NAME[page] || "the portal overall") + "." +
+    $("#fb-where").textContent = "About: " + (PAGE_NAME[page] || "the hub overall") + "." +
       " Only the platform team reads it.";
     $("#fb-status").textContent = "";
     try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
@@ -1258,64 +1224,6 @@
         toast("Thank you. Your feedback was sent.");
       } catch (err) { status.textContent = writeError(err); }
     });
-  }
-
-  /* ---------- demo banner and role switcher ---------- */
-  /* Counts demo visits (supabase/06-demo-feedback.sql): an anonymous random id kept in this browser, sent
-     at most once a day. No name, email or IP address is stored. Admins see the totals on the Admin page. */
-  function logDemoVisit() {
-    const today = new Date().toISOString().slice(0, 10);
-    let id = "";
-    try { if (localStorage.getItem("ip-demo-visit-day") === today) return; id = localStorage.getItem("ip-demo-visitor") || ""; } catch (e) { /* ignore */ }
-    if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) {
-      id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
-      try { localStorage.setItem("ip-demo-visitor", id); } catch (e) { /* ignore */ }
-    }
-    fetch(SUPABASE_URL + "/rest/v1/rpc/log_demo_visit", {
-      method: "POST",
-      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_visitor: id })
-    }).then(r => { if (r.ok) { try { localStorage.setItem("ip-demo-visit-day", today); } catch (e) { /* ignore */ } } }, () => {});
-  }
-  function wireDemo() {
-    const bar = $("#demo-banner");
-    if (!bar || !DEMO) return;
-    bar.hidden = false;
-    logDemoVisit();
-    const sel = $("#demo-role");
-    const D = window.PortalDemo;
-    sel.replaceChildren(...D.roles.map(r => el("option", { value: r.uid, text: r.label })));
-    sel.value = D.uid();
-    const restart = () => {
-      lsDel("ip-study"); lsDel("ip-tab");
-      try { sessionStorage.removeItem("ip-guide-run"); sessionStorage.removeItem("ip-prev-seen"); } catch (e) { /* ignore */ }
-      try { history.replaceState(null, "", location.pathname + location.search + "#home"); } catch (e) { /* ignore */ }
-      location.reload();
-    };
-    sel.addEventListener("change", () => { D.setUid(sel.value); restart(); });
-    $("#demo-reset").addEventListener("click", () => {
-      if (!confirm("Clear everything you did in the demo and start again?")) return;
-      D.reset(); restart();
-    });
-    /* "What is this?" explains the demo itself in an info note (How this works says nothing about the demo). */
-    const what = $("#demo-what");
-    if (what) {
-      const howLink = el("button", { type: "button", class: "linkbtn", text: "How the portal works" });
-      howLink.addEventListener("click", () => { if (infoOpen) infoOpen.close(); go("about"); });
-      const note = info([
-        "The studies, problems and people here are made up.",
-        "Nothing you do is saved, except feedback you send. It stays in this tab until you reset the demo or close the tab.",
-        "Use \"View as\" to see the portal as each role.",
-        el("p", {}, howLink)
-      ], "About this demo");
-      const btn = note.querySelector(".info-btn");
-      btn.id = "demo-what";
-      what.replaceWith(note);
-    }
-    const leave = $("#demo-leave");
-    if (leave) leave.setAttribute("href", location.pathname);
-    const so = $("#signout");
-    if (so) so.hidden = true;
   }
 
   /* ---------- boot ---------- */
@@ -1354,9 +1262,8 @@
     S.user.isAdmin = adm;
     S.user.name = (prof && prof.name) || "";
 
-    /* "Since your last visit": keep the previous visit for this browser session, then stamp now.
-       Demo: each sample person keeps a fixed last visit, so switching roles always shows something. */
-    let prev = DEMO ? ((prof && prof.last_seen) || "") : ssGet("ip-prev-seen");
+    /* "Since your last visit": keep the previous visit for this browser session, then stamp now. */
+    let prev = ssGet("ip-prev-seen");
     if (prev === null) {
       prev = (prof && prof.last_seen) || "";
       ssSet("ip-prev-seen", prev);
@@ -1369,7 +1276,6 @@
     $("nav.tabs").hidden = false;
     wireMenus();
     wireFeedback();
-    wireDemo();
     const nameIn = $("#me-name");
     if (nameIn) {
       nameIn.value = S.user.name;
@@ -1417,11 +1323,9 @@
     register, go, section, on, emit, current, setStudy, writeError, beforeSignOut,
     guide,
     sb,
-    demo: DEMO,                       /* true under ?demo=1: sample data, nothing is saved */
     PAGE_NAME: PAGE_NAME,             /* nav label per page id */
     openFeedback, setFeedbackContext, /* feedback dialog; a page may say what is in view */
-    sendFeedback,                     /* feedback from any page; works in the demo too */
-    DEMO_NOT_SENT                     /* the demo's one message for anything not sent */
+    sendFeedback                      /* feedback from any page */
   };
   /* Shorthands kept from the prototype. */
   window.Portal.el = el; window.Portal.$ = $; window.Portal.$$ = $$; window.Portal.toast = toast;

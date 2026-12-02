@@ -253,7 +253,7 @@
     /* Overview */
     const overview = el("div", { class: "panel" },
       el("h3", { text: study.name || study.id }),
-      study.test ? el("p", { class: "notice warn", text: "This is a test study, for trying the portal. Log real participants in your real study." }) : null,
+      study.test ? el("p", { class: "notice warn", text: "This is a test study, for trying the hub. Log real participants in your real study." }) : null,
       study.notionLink ? (isHttp(study.notionLink)
         ? el("p", {}, "Notion project: ", el("a", { href: study.notionLink.trim(), target: "_blank", rel: "noopener noreferrer", text: "open the project page" }))
         : el("p", { class: "hint", text: "Notion project: " + study.notionLink })) : null,
